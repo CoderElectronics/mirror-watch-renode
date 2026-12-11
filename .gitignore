@@ -1,6 +1,5 @@
 state/
 ext_storage/
-*.png
 
 # General
 .DS_Store
