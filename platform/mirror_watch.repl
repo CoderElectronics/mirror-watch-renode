@@ -1,0 +1,208 @@
+// Mirror Watch PCBA r1 (nRF52833QIAA) platform description for Renode.
+// Pin numbers and bus addresses mirror mirror-os/boards/vendor/mirror_watch/*.dts(i).
+// The nRF peripheral models come from Renode's nRF52840 set (same register layout for what Zephyr uses);
+// board-level chips are in sim/peripherals/*.cs.
+
+nvic: IRQControllers.NVIC @ sysbus 0xE000E000
+    -> cpu@0
+
+cpu: CPU.CortexM @ sysbus
+    cpuType: "cortex-m4f"
+    nvic: nvic
+
+// ---- memories ----------------------------------------------------------------------------
+flash: Memory.MappedMemory @ sysbus 0x0
+    size: 0x80000
+
+ram: Memory.MappedMemory @ { sysbus 0x800000; sysbus 0x20000000 }
+    size: 0x20000
+
+ficr: Memory.MappedMemory @ sysbus 0x10000000
+    size: 0x1000
+
+uicr: Memory.MappedMemory @ sysbus 0x10001000
+    size: 0x1000
+
+nvmc: Mirror.NrfNvmc @ sysbus 0x4001E000
+    persistFile: "state/internal_flash_storage.bin"
+
+// ---- nRF52833 peripherals -----------------------------------------------------------------
+// CLOCK and POWER share 0x40000000 and IRQ 0
+clockpower: Mirror.NrfClockPower @ sysbus 0x40000000
+    gpio0: gpio0
+    gpio1: gpio1
+    -> nvic@0
+
+rtc0: Timers.NRF52840_RTC @ sysbus 0x4000B000
+    numberOfEvents: 3
+    -> nvic@11
+
+rtc1: Timers.NRF52840_RTC @ sysbus 0x40011000
+    numberOfEvents: 3
+    -> nvic@17
+
+rtc2: Timers.NRF52840_RTC @ sysbus 0x40024000
+    numberOfEvents: 4
+    -> nvic@36
+
+wdt: Timers.NRF52840_Watchdog @ sysbus 0x40010000
+    -> nvic@16
+
+timer0: Timers.NRF52840_Timer @ sysbus 0x40008000
+    numberOfEvents: 4
+    -> nvic@8
+
+timer1: Timers.NRF52840_Timer @ sysbus 0x40009000
+    numberOfEvents: 4
+    -> nvic@9
+
+timer2: Timers.NRF52840_Timer @ sysbus 0x4000A000
+    numberOfEvents: 4
+    -> nvic@10
+
+timer3: Timers.NRF52840_Timer @ sysbus 0x4001A000
+    numberOfEvents: 6
+    -> nvic@26
+
+timer4: Timers.NRF52840_Timer @ sysbus 0x4001B000
+    numberOfEvents: 6
+    -> nvic@27
+
+ppi: Miscellaneous.NRF52840_PPI @ sysbus 0x4001F000
+
+rng: Miscellaneous.NRF52840_RNG @ sysbus 0x4000D000
+    -> nvic@13
+
+ecb: Miscellaneous.NRF52840_ECB @ sysbus 0x4000E000
+    -> nvic@14
+
+egu0: Miscellaneous.NRF52840_EGU @ sysbus 0x40014000
+    -> nvic@20
+
+egu1: Miscellaneous.NRF52840_EGU @ sysbus 0x40015000
+    -> nvic@21
+
+egu2: Miscellaneous.NRF52840_EGU @ sysbus 0x40016000
+    -> nvic@22
+
+egu3: Miscellaneous.NRF52840_EGU @ sysbus 0x40017000
+    -> nvic@23
+
+egu4: Miscellaneous.NRF52840_EGU @ sysbus 0x40018000
+    -> nvic@24
+
+egu5: Miscellaneous.NRF52840_EGU @ sysbus 0x40019000
+    -> nvic@25
+
+// Register-level only. The firmware does not use the radio, but the 802.15.4 driver wires PPI
+// channels to its events at boot.
+radio: Wireless.NRF52840_Radio @ sysbus 0x40001000
+    -> nvic@1
+
+usbd: Mirror.NrfUsbd @ sysbus 0x40027000
+    -> nvic@39
+
+gpio0: GPIOPort.NRF52840_GPIO @ sysbus 0x50000500
+    // SPIM2 / LS013B7DH03 panel
+    28 -> lcd@0
+    27 -> lcd@1
+    6 -> lcd@2
+    26 -> lcd@3
+    // SPIM1 / MX25R6435F chip select
+    13 -> flash_ext@0
+    // nPM1100
+    30 -> pmic@0
+    31 -> pmic@1
+
+gpio1: GPIOPort.NRF52840_GPIO @ sysbus 0x50000800
+    // RV3028 INT is routed to gpio1.9 below (the RTC drives it)
+
+gpiote: GPIOPort.NRF52840_GPIOTasksEvents @ sysbus 0x40006000
+    port0: gpio0
+    port1: gpio1
+    -> nvic@6
+
+// ---- buses ---------------------------------------------------------------------------------
+// TWI0 (SCL P0.12, SDA P0.11) shares its address with SPI0, Zephyr picks TWI for i2c0
+twi0: I2C.NRF52840_I2C @ sysbus 0x40003000
+    -> nvic@3
+
+// SPIM1 (SCK P1.07, MOSI P0.08, MISO P1.01) -> MX25R6435F, CS P0.13
+spi1: SPI.NRF52840_SPI @ sysbus 0x40004000
+    easyDMA: true
+    -> nvic@4
+
+// SPIM2 (SCK P0.16, MOSI P0.29) -> LS013B7DH03, SCS P0.28 (active high)
+spi2: SPI.NRF52840_SPI @ sysbus 0x40023000
+    easyDMA: true
+    -> nvic@35
+
+// ---- board chips ---------------------------------------------------------------------------
+drv2605l: Mirror.Drv2605L @ twi0 0x5A
+
+bmp581: Mirror.Bmp581 @ twi0 0x47
+
+lsm6dso: Mirror.Lsm6dso32 @ twi0 0x6B
+
+rv3028: Mirror.Rv3028 @ twi0 0x52
+    startTime: "host"
+    // INT -> P1.09 (active low)
+    0 -> gpio1@9
+
+battery: Mirror.Battery @ sysbus
+    socPercent: 80
+
+max17048: Mirror.Max17048 @ twi0 0x36
+    battery: battery
+
+pmic: Mirror.Npm1100 @ sysbus
+    battery: battery
+    power: clockpower
+    // CHG -> P0.02, ERR -> P0.03 (open drain, active low)
+    0 -> gpio0@2
+    1 -> gpio0@3
+
+flash_ext: Mirror.Mx25r6435f @ spi1
+    imageFile: "state/ext_flash.bin"
+
+lcd: Mirror.SharpLcd @ spi2
+
+// ---- buttons: active low with pull-up ------------------------------------------------------
+btn_down: Miscellaneous.Button @ gpio0 15
+    invert: true
+    -> gpio0@15
+
+btn_select: Miscellaneous.Button @ gpio0 19
+    invert: true
+    -> gpio0@19
+
+btn_up: Miscellaneous.Button @ gpio0 23
+    invert: true
+    -> gpio0@23
+
+btn_back: Miscellaneous.Button @ gpio0 17
+    invert: true
+    -> gpio0@17
+
+// ---- host-side control surface (buttons, USB, battery, sensors, panel) -------------------
+ctl: Mirror.WatchControl @ sysbus
+    lcd: lcd
+    haptics: drv2605l
+    baro: bmp581
+    imu: lsm6dso
+    rtc: rv3028
+    battery: battery
+    power: clockpower
+    pmic: pmic
+    extFlash: flash_ext
+    rtt: rtt
+    btnDown: btn_down
+    btnSelect: btn_select
+    btnUp: btn_up
+    btnBack: btn_back
+
+// ---- console (SEGGER RTT up channel 0) --------------------------------------------------
+rtt: Mirror.RttConsole @ sysbus
+
+// The nRF52833 SVD (register names for unimplemented peripherals) is applied by mirror_watch.resc
+// from the Mirror OS tree being simulated.

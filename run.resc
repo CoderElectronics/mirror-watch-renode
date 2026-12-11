@@ -1,0 +1,7 @@
+# Run script used by `just sim` / `just start`.
+# Variables set by the justfile: $elf (firmware ELF), $port (panel/API port), $advance (true = unthrottled).
+$advance?=false
+include @mirror_watch.resc
+ctl StartServer $port
+emulation SetGlobalAdvanceImmediately $advance
+start

@@ -1,0 +1,17 @@
+# Compile the C# peripheral models. Order matters (base classes first).
+include @peripherals/SimPaths.cs
+include @peripherals/I2cRegDevice.cs
+include @peripherals/RttConsole.cs
+include @peripherals/NrfClockPower.cs
+include @peripherals/NrfNvmc.cs
+include @peripherals/NrfUsbd.cs
+include @peripherals/Drv2605L.cs
+include @peripherals/Bmp581.cs
+include @peripherals/Lsm6dso32.cs
+include @peripherals/Rv3028.cs
+include @peripherals/Battery.cs
+include @peripherals/Max17048.cs
+include @peripherals/Npm1100.cs
+include @peripherals/Mx25r6435f.cs
+include @peripherals/SharpLcd.cs
+include @peripherals/WatchControl.cs

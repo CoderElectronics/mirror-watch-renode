@@ -1,0 +1,28 @@
+# Factory (FICR) and user (UICR) information registers of an nRF52833-QIAA.
+# Offsets are from nrf52833.svd. Zephyr reads CODEPAGESIZE/CODESIZE to build the internal flash
+# page layout (littlefs on /storage depends on it) and the nrfx errata checks read PART/VARIANT.
+
+# --- FICR ---
+sysbus WriteDoubleWord 0x10000010 0x1000       # CODEPAGESIZE 4 KiB
+sysbus WriteDoubleWord 0x10000014 0x80         # CODESIZE 128 pages = 512 KiB
+sysbus WriteDoubleWord 0x10000060 0x4D495252   # DEVICEID[0] "MIRR"
+sysbus WriteDoubleWord 0x10000064 0x00573031   # DEVICEID[1]
+sysbus WriteDoubleWord 0x100000A0 0x1          # DEVICEADDRTYPE: random
+sysbus WriteDoubleWord 0x100000A4 0xC0FFEE01   # DEVICEADDR[0]
+sysbus WriteDoubleWord 0x100000A8 0x0000C0DE   # DEVICEADDR[1]
+sysbus WriteDoubleWord 0x10000100 0x52833      # INFO.PART    nRF52833
+sysbus WriteDoubleWord 0x10000104 0x41414130   # INFO.VARIANT "AAA0"
+sysbus WriteDoubleWord 0x10000108 0x2004       # INFO.PACKAGE QI (aQFN73)
+sysbus WriteDoubleWord 0x1000010C 0x80         # INFO.RAM   128 KiB
+sysbus WriteDoubleWord 0x10000110 0x200        # INFO.FLASH 512 KiB
+# nrfx errata checks read these legacy locations
+sysbus WriteDoubleWord 0x10000130 0x52833      # PART
+sysbus WriteDoubleWord 0x10000134 0x41414130   # VARIANT
+
+# --- UICR ---
+# The board has gpio-as-nreset (P0.18). PSELRESET already programmed means Zephyr's SoC init does
+# not need to erase and rewrite UICR (which would trigger a reset).
+sysbus WriteDoubleWord 0x10001200 0x00000012   # PSELRESET[0]
+sysbus WriteDoubleWord 0x10001204 0x00000012   # PSELRESET[1]
+sysbus WriteDoubleWord 0x10001208 0xFFFFFFFF   # APPROTECT (erased)
+sysbus WriteDoubleWord 0x1000120C 0xFFFFFFFF   # NFCPINS (erased: pins are NFC)

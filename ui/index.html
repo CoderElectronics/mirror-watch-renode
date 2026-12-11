@@ -1,0 +1,90 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Mirror Watch simulator</title>
+<style>
+ body{font:14px system-ui;margin:0;background:#1b1d20;color:#ddd;display:flex;gap:24px;padding:20px;flex-wrap:wrap}
+ .watch{display:flex;align-items:center;gap:0}
+ #lcd{width:384px;height:384px;image-rendering:pixelated;border:10px solid #333;border-radius:34px;background:#fff}
+ .btns{display:flex;flex-direction:column;gap:46px;margin-left:-4px}
+ .btns.l{margin:0 -4px 0 0}
+ button{background:#3a3f45;color:#eee;border:0;border-radius:6px;padding:8px 12px;cursor:pointer}
+ button:active,button.on{background:#6aa84f}
+ .side{width:46px;height:64px;padding:0}
+ .panel{min-width:300px;max-width:440px}
+ h3{margin:14px 0 6px;font-size:12px;text-transform:uppercase;color:#8a9;letter-spacing:.08em}
+ .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:4px 0}
+ pre{background:#111;padding:8px;height:200px;overflow:auto;font-size:11px;margin:0}
+ td{padding:1px 8px 1px 0} .bad{color:#f66}
+ input[type=number],input[type=text]{width:90px;background:#111;color:#ddd;border:1px solid #444;padding:4px}
+</style>
+<div class="watch">
+ <div class="btns l">
+  <button class="side" data-b="up" title="Button 3 UP (↑)">UP</button>
+  <button class="side" data-b="down" title="Button 1 DOWN (↓)">DN</button>
+ </div>
+ <img id="lcd">
+ <div class="btns">
+  <button class="side" data-b="select" title="Button 2 SELECT (Enter)">SEL</button>
+  <button class="side" data-b="back" title="Button 4 BACK (Esc)">BACK</button>
+ </div>
+</div>
+<div class="panel">
+ <div>Keys: ↑ up, ↓ down, Enter select, Esc/Backspace back. Hold to long-press.</div>
+ <h3>Power</h3>
+ <div class="row"><button onclick="api('usb?on=1')">Plug USB</button><button onclick="api('usb?on=0')">Unplug USB</button>
+  <button onclick="api('reboot')">Reboot</button><button onclick="api('fault?on=1')">Charger fault</button><button onclick="api('fault?on=0')">Clear fault</button></div>
+ <div class="row">SoC % <input id="soc" type="number" value="50"><button onclick="api('soc?v='+soc.value)">Set</button>
+  charge speed ×<input id="acc" type="number" value="1"><button onclick="api('battery_accel?v='+acc.value)">Set</button></div>
+ <h3>Sensors</h3>
+ <div class="row">Motion <button onclick="api('motion?profile=still')">still</button><button onclick="api('motion?profile=walk')">walk</button><button onclick="api('motion?profile=run')">run</button></div>
+ <div class="row">Altitude m <input id="alt" type="number" value="0"><button onclick="api('altitude?m='+alt.value)">Set</button>
+  Temp °C <input id="tmp" type="number" value="24"><button onclick="api('temperature?c='+tmp.value)">Set</button></div>
+ <h3>RTC</h3>
+ <div class="row"><input id="iso" type="text" style="width:170px" value="2026-06-01T08:59:50"><button onclick="api('time?iso='+encodeURIComponent(iso.value))">Set time</button></div>
+ <h3>State</h3><table id="st"></table>
+ <h3>Console (RTT)</h3><pre id="log"></pre>
+</div>
+<script>
+const api=(p)=>fetch('/api/'+p).then(r=>r.json());
+const held={};
+function press(b,act){api('btn?name='+b+'&action='+act);}
+document.querySelectorAll('[data-b]').forEach(e=>{
+ const b=e.dataset.b;
+ e.onmousedown=()=>{press(b,'down');e.classList.add('on')};
+ const up=()=>{if(e.classList.contains('on')){press(b,'up');e.classList.remove('on')}};
+ e.onmouseup=up;e.onmouseleave=up;
+});
+const keymap={ArrowUp:'up',ArrowDown:'down',Enter:'select',Escape:'back',Backspace:'back'};
+addEventListener('keydown',e=>{const b=keymap[e.key];if(b&&!held[b]){held[b]=1;press(b,'down');e.preventDefault();
+ document.querySelector(`[data-b=${b}]`).classList.add('on')}});
+addEventListener('keyup',e=>{const b=keymap[e.key];if(b){held[b]=0;press(b,'up');document.querySelector(`[data-b=${b}]`).classList.remove('on')}});
+async function tick(){
+ try{
+    const s=await (await fetch('/api/state')).json();
+  const rows=[['RTC',s.time],['uptime',s.uptime+' s'],['LCD',(s.lcd.disp?'on':'off')+', frames '+s.lcd.frames],
+   ['VCOM',s.lcd.vcomHz+' Hz'+(s.lcd.vcomOk?'':' STOPPED'),!s.lcd.vcomOk],
+   ['battery',s.battery.soc.toFixed(1)+'% '+s.battery.mv.toFixed(0)+' mV '+s.battery.ma.toFixed(1)+' mA'+(s.battery.charging?' charging':'')+(s.battery.full?' full':'')],
+   ['USB',s.usb?'plugged':'unplugged'],['power',s.off?'SYSTEMOFF':s.ship?'ship mode':'on'],
+   ['haptics',(s.haptics.vibrating?'VIBRATING ':'')+s.haptics.count+' plays, '+s.haptics.last],
+   ['baro',(s.baro.pa/100).toFixed(2)+' hPa '+s.baro.c+' °C'],['IMU',s.imu.profile+(s.imu.on?', on':', off')+', fifo '+s.imu.fifo],
+   ['ext flash',s.flash.erases+' erases, '+s.flash.programs+' programs'+(s.flash.dpd?', DPD':'')]];
+  document.getElementById('st').innerHTML=rows.map(r=>`<tr><td>${r[0]}</td><td class="${r[2]?'bad':''}">${r[1]}</td></tr>`).join('');
+  const l=await (await fetch('/api/log?n=40')).json();
+  const pre=document.getElementById('log');const stick=pre.scrollTop+pre.clientHeight>=pre.scrollHeight-4;
+  pre.textContent=l.lines.join('\n');if(stick)pre.scrollTop=pre.scrollHeight;
+ }catch(e){}
+ setTimeout(tick,250);
+}
+tick();
+// Frames: the server answers as soon as the display changed, so the image follows the firmware.
+let seq=-1;
+async function frames(){
+ for(;;){
+  try{
+   const f=await (await fetch('/api/frame?scale=3&since='+seq)).json();
+   if(f.seq!==seq){seq=f.seq;document.getElementById('lcd').src='data:image/png;base64,'+f.png;}
+  }catch(e){await new Promise(r=>setTimeout(r,500));}
+ }
+}
+frames();
+</script>

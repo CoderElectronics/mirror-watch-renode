@@ -1,0 +1,43 @@
+# Mirror Watch simulator entry point.
+#
+#   $elf      firmware ELF (default: mirror-os/build/app/zephyr/zephyr.elf)
+#   $svd      nRF52833 SVD from the Mirror OS west workspace (modules/hal/nordic/.../nrf52833.svd)
+#
+# Run through `just sim` / `just start` (justfile): they resolve both from MIRROR_OS.
+
+:name: Mirror Watch
+:description: nRF52833 Mirror Watch PCBA r1 with all on-board chips
+
+$name?="mirror-watch"
+$elf?=@mirror-os/build/app/zephyr/zephyr.elf
+$svd?=@modules/hal/nordic/nrfx/bsp/stable/mdk/nrf52/nrf52833/nrf52833.svd
+
+using sysbus
+mach create $name
+
+include @scripts/load_peripherals.resc
+machine LoadPlatformDescription @platform/mirror_watch.repl
+sysbus ApplySVD $svd
+
+macro reset
+"""
+    sysbus LoadELF $elf
+    include @scripts/ficr_uicr.resc
+    nvmc Restore
+    # The app is linked into slot0 behind an MCUboot header, so the vector table is not at 0x0
+    cpu VectorTableOffset `sysbus GetSymbolAddress "_vector_table"`
+"""
+runMacro $reset
+nvmc LoadPersisted
+
+# Log levels: -1 noisy, 0 debug, 1 info, 2 warning, 3 error
+logLevel 1
+logLevel 2 sysbus
+logLevel 3 sysbus.spi1
+logLevel 3 sysbus.spi2
+logLevel 3 sysbus.twi0
+logLevel 3 sysbus.ppi
+logLevel 3 sysbus.clockpower
+logLevel 3 sysbus.nvic
+logLevel 3 sysbus.rtc1
+
