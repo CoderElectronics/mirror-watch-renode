@@ -102,7 +102,9 @@ radio: Wireless.NRF52840_Radio @ sysbus 0x40001000
 usbd: Mirror.NrfUsbd @ sysbus 0x40027000
     -> nvic@39
 
-gpio0: GPIOPort.NRF52840_GPIO @ sysbus 0x50000500
+// Mirror.NrfGpio = Renode's NRF52840_GPIO with a working LATCH register, which nrfx needs to
+// handle SENSE-based (PORT event) pin interrupts. See peripherals/NrfGpio.cs.
+gpio0: Mirror.NrfGpio @ sysbus 0x50000500
     // SPIM2 / LS013B7DH03 panel
     28 -> lcd@0
     27 -> lcd@1
@@ -114,7 +116,7 @@ gpio0: GPIOPort.NRF52840_GPIO @ sysbus 0x50000500
     30 -> pmic@0
     31 -> pmic@1
 
-gpio1: GPIOPort.NRF52840_GPIO @ sysbus 0x50000800
+gpio1: Mirror.NrfGpio @ sysbus 0x50000800
     // RV3028 INT is routed to gpio1.9 below (the RTC drives it)
 
 gpiote: GPIOPort.NRF52840_GPIOTasksEvents @ sysbus 0x40006000

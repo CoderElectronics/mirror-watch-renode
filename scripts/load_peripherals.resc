@@ -2,6 +2,7 @@
 include @peripherals/SimPaths.cs
 include @peripherals/I2cRegDevice.cs
 include @peripherals/RttConsole.cs
+include @peripherals/NrfGpio.cs
 include @peripherals/NrfClockPower.cs
 include @peripherals/NrfNvmc.cs
 include @peripherals/NrfUsbd.cs
