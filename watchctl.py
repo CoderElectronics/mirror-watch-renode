@@ -10,7 +10,7 @@ scripts and agent tool calls. Port comes from --port or MIRROR_SIM_PORT (default
   watchctl.py screenshot out.png [--scale 4]
   watchctl.py settle [--quiet 0.6]          wait until the display stopped changing
   watchctl.py wait-frame [--timeout 5]      wait until the next display update
-  watchctl.py wait-ready [--timeout 60]     wait until the firmware booted and drew a frame
+  watchctl.py wait-ready [--timeout 60]     wait until the firmware booted (past the boot animation)
   watchctl.py log [-n 40]                   last RTT console lines
   watchctl.py wait-log REGEX [--timeout 10] [--all]   wait for a console line (new lines only unless --all)
   watchctl.py set usb on|off | soc 42 | fault on|off | motion walk | altitude 500 | temperature 30
@@ -30,6 +30,10 @@ def call(path, timeout=10):
 
 def jcall(path, timeout=10):
     return json.loads(call(path, timeout))
+
+
+# last line of a normal boot: services are up and the watch face is about to show
+BOOTED = "motion tracker init done"
 
 
 def state():
@@ -102,7 +106,10 @@ def cmd_wait_ready(a):
     while time.time() < end:
         try:
             s = state()
-            if s["uptime"] > 1.0 and s["lcd"]["frames"] >= 1:
+            # the boot animation draws frames before the UI exists and button presses made
+            # during it are dropped, so wait until main() has started the services
+            if s["uptime"] > 1.0 and s["lcd"]["frames"] >= 1 and \
+                    any(BOOTED in l for l in log_lines()[1]):
                 return
         except Exception:
             pass

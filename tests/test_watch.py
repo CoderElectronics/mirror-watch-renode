@@ -19,6 +19,10 @@ def get(path):
         return r.read()
 
 
+# last line of a normal boot: services are up and the watch face is about to show
+BOOTED = "motion tracker init done"
+
+
 def state():
     return json.loads(get("/api/state"))
 
@@ -59,6 +63,8 @@ try:
     if not up:
         sys.exit(1)
 
+    # main() starts the services (and the UI) only after the boot animation, ~7 s in
+    wait(lambda: BOOTED in logs(), 60)
     log = logs()
     for needle in ["pmic init done", "LCD init done", "Haptics init done", "input init done",
                    "RTC init done", "sensing init done", "motion tracker init done"]:
